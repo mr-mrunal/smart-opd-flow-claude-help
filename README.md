@@ -84,6 +84,10 @@ The Python script uses synthetic data and includes a fallback if scikit-learn is
 |---|---|---|
 | POST | `/api/tokens` | Issue a demo queue token |
 | GET | `/api/queue/status` | Read department queue status |
+| GET | `/api/doctors` | List demo doctors by department |
+| GET | `/api/admin/settings` | Read department counter settings (admin auth required) |
+| POST | `/api/admin/settings` | Save department counter settings (admin auth required) |
+| GET | `/api/admin/history` | Read doctor-wise demo visit history (admin auth required) |
 | POST | `/api/queue/advance` | Call the next token |
 | POST | `/api/queue/counters` | Update active counter count |
 | POST | `/api/simulate/surge` | Add synthetic arrivals for demonstration |
@@ -91,7 +95,7 @@ The Python script uses synthetic data and includes a fallback if scikit-learn is
 
 ## Known limitations — read before presenting
 
-- Queue state is stored in backend memory and resets when the backend restarts.
+- Demo queue state and visit history are persisted to a local JSON file (`backend/data/store.json`). This is prototype-only persistence, not a database; do not store real patient data. Admin login sessions are held in memory and expire when the backend restarts.
 - Forecasting uses synthetic sample data, not real hospital records; it is a demonstration, not a validated prediction model.
 - WhatsApp/SMS notifications are mocked in the backend terminal. No real message is sent.
 - Symptom-to-department routing is a small demo rule set, not medical triage. Clinical decisions must remain with qualified hospital staff.
