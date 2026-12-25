@@ -21,3 +21,16 @@
 .history-table td{font-size:10px;color:#405666;padding:13px;border-top:1px solid #edf1f4}
 .history-table td b{color:var(--primary);font:800 12px Manrope}.empty-history{padding:22px;text-align:center;color:#84939d;font-size:11px}
 @media(max-width:700px){.history-table-wrap{margin-inline:-2px}.theme-card{min-height:130px}}
+
+/* Complete workspace theming: selected palette controls the whole admin experience. */
+:root{--canvas:#f5f8fb;--surface:#fff;--text:#243849;--muted:#81909d;--border:#e4ebf0}
+body,.admin-shell,.main-area{background:var(--canvas);color:var(--text)}
+.topbar,.metric-card,.department-card,.panel,.settings-card,.history-table-wrap,.theme-card{background:var(--surface);color:var(--text);border-color:var(--border)}
+.topbar{border-bottom-color:var(--border)}
+.page-stack{background:transparent}
+.welcome-row h2,.metric-card>b,.department-stats b,.department-head h3,.settings-card h3,.section-heading h3{color:var(--text)}
+.welcome-row p,.metric-card p,.department-stats span,.department-footer,.section-heading small,.settings-card>small,.history-sub{color:var(--muted)}
+.history-table th{background:var(--soft);color:var(--muted)}
+.history-table td{border-top-color:var(--border);color:var(--text)}
+.theme-card{color:var(--text)}
+.theme-card.selected{background:var(--soft)}
