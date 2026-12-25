@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {QRCodeSVG} from 'qrcode.react';
-import {HeartPulse,UserRound,ShieldCheck,Monitor,LayoutDashboard,Settings,Palette,LogOut,ArrowLeft,ChevronRight,Users,Check,Building2,Activity,SkipForward,Plus,Zap,RefreshCw,LockKeyhole,ClipboardList} from 'lucide-react';
+import {HeartPulse,UserRound,ShieldCheck,Monitor,LayoutDashboard,Settings,Palette,LogOut,ArrowLeft,ChevronRight,Users,Check,Building2,Activity,SkipForward,Plus,Zap,RefreshCw,LockKeyhole,ClipboardList,Stethoscope} from 'lucide-react';
 const DOCTORS={Medicine:['Dr. Asha Mehta','Dr. Rohan Kulkarni'],Orthopedics:['Dr. Neha Patil','Dr. Arjun Deshmukh'],ENT:['Dr. Isha Shah','Dr. Kabir Rao']};
 const THEMES=[{id:'ocean',name:'Ocean',primary:'#087f8c',navy:'#123b4a',soft:'#e3f5f5',accent:'#14a3a0'},{id:'forest',name:'Forest',primary:'#26734d',navy:'#173d31',soft:'#e8f5ec',accent:'#52a879'},{id:'indigo',name:'Indigo',primary:'#5146a5',navy:'#29264f',soft:'#eeedff',accent:'#8177d9'},{id:'earth',name:'Warm Earth',primary:'#a64f36',navy:'#4a2c29',soft:'#fff0e9',accent:'#d47a55'},{id:'midnight',name:'Midnight',primary:'#315b91',navy:'#172a43',soft:'#eaf1fb',accent:'#6e9bd2'}];
 async function api(url,body,token){const r=await fetch(url,{...(body?{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)}:{headers:token?{Authorization:'Bearer '+token}:{}})});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d;}
