@@ -34,3 +34,31 @@ body,.admin-shell,.main-area{background:var(--canvas);color:var(--text)}
 .history-table td{border-top-color:var(--border);color:var(--text)}
 .theme-card{color:var(--text)}
 .theme-card.selected{background:var(--soft)}
+
+/* Force the selected theme across every visible admin surface. */
+html body .admin-shell{background:var(--canvas)!important;color:var(--text)!important}
+html body .admin-shell .sidebar{background:var(--navy)!important;color:#eaf2f5!important}
+html body .admin-shell .main-area{background:var(--canvas)!important;color:var(--text)!important}
+html body .admin-shell .topbar,
+html body .admin-shell .metric-card,
+html body .admin-shell .department-card,
+html body .admin-shell .panel,
+html body .admin-shell .settings-card,
+html body .admin-shell .history-table-wrap,
+html body .admin-shell .theme-card{background:var(--surface)!important;color:var(--text)!important;border-color:var(--border)!important}
+html body .admin-shell .page-stack{background:transparent!important;color:var(--text)!important}
+html body .admin-shell .welcome-row h2,
+html body .admin-shell .metric-card>b,
+html body .admin-shell .department-head h3,
+html body .admin-shell .department-stats b,
+html body .admin-shell .section-heading h3,
+html body .admin-shell .settings-card h3,
+html body .admin-shell .history-table td{color:var(--text)!important}
+html body .admin-shell .welcome-row p,
+html body .admin-shell .metric-card p,
+html body .admin-shell .department-stats span,
+html body .admin-shell .section-heading small,
+html body .admin-shell .history-sub{color:var(--muted)!important}
+html body .admin-shell .history-table th{background:var(--soft)!important;color:var(--muted)!important}
+html body .admin-shell .theme-card.selected{background:var(--soft)!important;outline:2px solid var(--primary)!important}
+html body .admin-shell .app-footer{background:var(--canvas)!important;color:var(--muted)!important;border-color:var(--border)!important}
