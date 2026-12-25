@@ -20,6 +20,8 @@ jobs:
         run: npm install
       - name: Build frontend
         run: npm run build
+      - name: Run backend API integration tests
+        run: npm test
       - name: Check backend JavaScript syntax
         run: node --check backend/server.js
       - name: Check Python syntax
