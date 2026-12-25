@@ -10,3 +10,6 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+
+# Local OPD visit records (never commit patient data)
+backend/data/store.json
