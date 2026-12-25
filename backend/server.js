@@ -1,115 +1,20 @@
-// Smart OPD Flow - backend API (in-memory store). Start: `npm run dev -w backend` (port 3001)
-const express = require('express');
-const cors = require('cors');
-const path = require('path');
-const { execFile } = require('child_process');
-
-const app = express();
-app.use(cors(), express.json());
-
-// ---------- In-memory queue state ----------
-const DEPTS = { Medicine: 'M', Orthopedics: 'O', ENT: 'E' };
-const MAX_COUNTERS = 3;
-const state = {};
-for (const [name, prefix] of Object.entries(DEPTS)) {
-  state[name] = { prefix, next: 1, serving: null, queue: [], counters: 1, avgConsult: 6, served: 0 };
-}
-const label = (d, n) => `${state[d].prefix}-${String(n).padStart(3, '0')}`;
-// ETA (minutes) for the patient at 1-based position `pos`: rounds of consults across open counters
-const eta = (d, pos) => Math.ceil(pos / state[d].counters) * state[d].avgConsult;
-
-// ---------- Mock Twilio (WhatsApp/SMS) ----------
-function sendMessage(channel, phone, body) {
-  console.log(`\n[MOCK TWILIO | ${channel}] to ${phone}\n   ${body}\n`);
-}
-
-// Very small complaint -> department router so patients can type symptoms instead
-function routeComplaint(text = '') {
-  const t = text.toLowerCase();
-  if (/(bone|fracture|joint|knee|back|spine|shoulder|sprain)/.test(t)) return 'Orthopedics';
-  if (/(ear|nose|throat|sinus|tonsil|hearing|cold)/.test(t)) return 'ENT';
-  return 'Medicine';
-}
-
-// Bottleneck level: patients waiting per open counter
-function level(s) {
-  const load = s.queue.length / s.counters;
-  return load > 15 ? 'critical' : load > 8 ? 'warning' : 'normal';
-}
-
-// ---------- Routes ----------
-// Issue a token + initial ETA + notification
-app.post('/api/tokens', (req, res) => {
-  let { department, complaint, phone } = req.body;
-  if (!department || !state[department]) department = routeComplaint(complaint);
-  const s = state[department];
-  const num = s.next++;
-  const entry = { num, label: label(department, num), phone: phone || null, issuedAt: Date.now() };
-  s.queue.push(entry);
-  const etaMin = eta(department, s.queue.length);
-  if (phone) {
-    sendMessage('WhatsApp', phone,
-      `Smart OPD Flow: Your token is ${entry.label} (${department}). ${s.queue.length} ahead/incl. you. Estimated wait: ~${etaMin} min.`);
-  }
-  res.status(201).json({ token: entry.label, department, position: s.queue.length, etaMinutes: etaMin });
-});
-
-// Live metrics per department
-app.get('/api/queue/status', (req, res) => {
-  const out = Object.entries(state).map(([name, s]) => ({
-    department: name,
-    nowServing: s.serving,
-    waiting: s.queue.length,
-    avgWaitMinutes: eta(name, s.queue.length + 1), // wait a new arrival would face
-    activeCounters: s.counters,
-    maxCounters: MAX_COUNTERS,
-    served: s.served,
-    level: level(s),
-    alert: level(s) === 'normal' ? null
-      : `${s.queue.length} patients waiting on ${s.counters} counter(s)` +
-        (s.counters < MAX_COUNTERS ? ` - open Counter ${s.counters + 1}` : ' - all counters open, escalate'),
-  }));
-  res.json({ updatedAt: Date.now(), departments: out });
-});
-
-// Doctor finishes consultation -> call next token
-app.post('/api/queue/advance', (req, res) => {
-  const s = state[req.body.department];
-  if (!s) return res.status(400).json({ error: 'Unknown department' });
-  const next = s.queue.shift();
-  if (next) {
-    s.serving = next.label; s.served++;
-    // Nudge the patient who is now 3rd in line
-    const third = s.queue[2];
-    if (third && third.phone) sendMessage('SMS', third.phone, `Your token ${third.label} is almost up. Please be near the OPD counter.`);
-  } else s.serving = null;
-  res.json({ nowServing: s.serving, waiting: s.queue.length });
-});
-
-// Open/close a counter (Surge Response)
-app.post('/api/queue/counters', (req, res) => {
-  const s = state[req.body.department];
-  if (!s) return res.status(400).json({ error: 'Unknown department' });
-  s.counters = Math.min(MAX_COUNTERS, Math.max(1, Number(req.body.counters) || 1));
-  res.json({ activeCounters: s.counters });
-});
-
-// Inject a surge of walk-ins (default +30)
-app.post('/api/simulate/surge', (req, res) => {
-  const { department = 'Medicine', count = 30 } = req.body;
-  const s = state[department];
-  if (!s) return res.status(400).json({ error: 'Unknown department' });
-  for (let i = 0; i < count; i++) s.queue.push({ num: s.next, label: label(department, s.next++), phone: null, issuedAt: Date.now() });
-  res.json({ added: count, waiting: s.queue.length, level: level(s) });
-});
-
-// Forecast: calls the Python model; falls back to a static profile if python/sklearn is unavailable
-app.get('/api/forecast', (req, res) => {
-  const script = path.join(__dirname, '..', 'ml', 'prediction.py');
-  execFile(process.env.PYTHON || 'python3', [script], (err, stdout) => {
-    if (err) return res.json({ source: 'fallback', peaks: { Medicine: { hour: 10, patients: 22 }, Orthopedics: { hour: 11, patients: 12 }, ENT: { hour: 10, patients: 9 } } });
-    res.json({ source: 'python', ...JSON.parse(stdout) });
-  });
-});
-
-app.listen(3001, () => console.log('Smart OPD Flow API on http://localhost:3001'));
+const express=require('express'),cors=require('cors'),path=require('path'),{execFile}=require('child_process'),crypto=require('crypto');
+const app=express();app.use(cors(),express.json());
+const state={};for(const [department,prefix] of Object.entries({Medicine:'M',Orthopedics:'O',ENT:'E'}))state[department]={prefix,next:1,serving:null,queue:[],counters:1,maxCounters:department==='Medicine'?5:department==='Orthopedics'?3:2,avgConsult:6,served:0};
+const demoUsers=Array.from({length:5},(_,i)=>({username:'admin0'+(i+1),password:'Care@10'+(i+1)})),sessions=new Map();
+const hash=x=>crypto.scryptSync(x,'smart-opd-demo-salt',32).toString('hex');
+const label=(d,n)=>state[d].prefix+'-'+String(n).padStart(3,'0'),eta=(d,p)=>Math.ceil(p/state[d].counters)*state[d].avgConsult,level=s=>s.queue.length/s.counters>15?'critical':s.queue.length/s.counters>8?'warning':'normal';
+function auth(req,res,next){const t=(req.headers.authorization||'').replace(/^Bearer\s+/i,'');if(!sessions.has(t))return res.status(401).json({error:'Please sign in again.'});req.admin=sessions.get(t);next();}
+function routeComplaint(text=''){const t=text.toLowerCase();if(/bone|fracture|joint|knee|back|spine|shoulder|sprain/.test(t))return'Orthopedics';if(/ear|nose|throat|sinus|tonsil|hearing|cold/.test(t))return'ENT';return'Medicine';}
+app.get('/api/health',(q,s)=>s.json({status:'ok'}));
+app.post('/api/admin/login',(q,s)=>{const u=demoUsers.find(x=>x.username===q.body.username);if(!u||hash(q.body.password||'')!==hash(u.password))return s.status(401).json({error:'Incorrect username or password.'});const token=crypto.randomBytes(32).toString('hex');sessions.set(token,{username:u.username});s.json({token,username:u.username});});
+app.post('/api/admin/logout',auth,(q,s)=>{sessions.delete((q.headers.authorization||'').replace(/^Bearer\s+/i,''));s.json({success:true});});
+app.get('/api/admin/settings',auth,(q,s)=>s.json({departments:Object.entries(state).map(([department,x])=>({department,maxCounters:x.maxCounters,activeCounters:x.counters}))}));
+app.post('/api/admin/settings',auth,(q,s)=>{if(!Array.isArray(q.body.departments))return s.status(400).json({error:'Department settings are required.'});q.body.departments.forEach(d=>{const x=state[d.department];if(x){x.maxCounters=Math.max(1,Math.min(30,Number(d.maxCounters)||1));x.counters=Math.max(1,Math.min(x.maxCounters,Number(d.activeCounters)||1));}});s.json({success:true});});
+app.post('/api/tokens',(q,s)=>{let {department,complaint,phone}=q.body;if(!state[department])department=routeComplaint(complaint);const x=state[department],n=x.next++,token=label(department,n);x.queue.push({label:token,phone:phone||null});s.status(201).json({token,department,position:x.queue.length,etaMinutes:eta(department,x.queue.length)});if(phone)console.log('[MOCK SMS] Token '+token+' for '+phone);});
+app.get('/api/queue/status',(q,s)=>s.json({updatedAt:Date.now(),departments:Object.entries(state).map(([department,x])=>({department,nowServing:x.serving,waiting:x.queue.length,avgWaitMinutes:eta(department,x.queue.length+1),activeCounters:x.counters,maxCounters:x.maxCounters,served:x.served,level:level(x)}))}));
+app.post('/api/queue/advance',auth,(q,s)=>{const x=state[q.body.department];if(!x)return s.status(400).json({error:'Unknown department'});const next=x.queue.shift();x.serving=next?next.label:null;if(next)x.served++;s.json({nowServing:x.serving,waiting:x.queue.length});});
+app.post('/api/queue/counters',auth,(q,s)=>{const x=state[q.body.department];if(!x)return s.status(400).json({error:'Unknown department'});x.counters=Math.max(1,Math.min(x.maxCounters,Number(q.body.counters)||1));s.json({activeCounters:x.counters,maxCounters:x.maxCounters});});
+app.post('/api/simulate/surge',auth,(q,s)=>{const x=state[q.body.department||'Medicine'];if(!x)return s.status(400).json({error:'Unknown department'});const n=Math.max(1,Math.min(200,Number(q.body.count)||30));for(let i=0;i<n;i++)x.queue.push({label:label(q.body.department||'Medicine',x.next++)});s.json({added:n,waiting:x.queue.length,level:level(x)});});
+app.get('/api/forecast',(q,s)=>{const f=path.join(__dirname,'..','ml','prediction.py');execFile(process.env.PYTHON||'python',[f],(e,out)=>{if(e)return s.json({source:'fallback',peaks:{Medicine:{hour:10,patients:22},Orthopedics:{hour:11,patients:12},ENT:{hour:10,patients:9}}});try{s.json({source:'python',...JSON.parse(out)})}catch{s.json({source:'fallback',peaks:{Medicine:{hour:10,patients:22},Orthopedics:{hour:11,patients:12},ENT:{hour:10,patients:9}}})}})});
+app.listen(3001,()=>console.log('Smart OPD Flow API running on http://localhost:3001'));
